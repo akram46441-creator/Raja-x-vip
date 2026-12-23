@@ -4,10 +4,11 @@
 <style>
 body{margin:0 auto;max-width:560px;padding:16px;background:#160f2b;color:#f4efff;font:16px system-ui,sans-serif}
 h1{font:italic 900 2.2rem Georgia,serif;color:#f5c451;text-align:center;border-bottom:3px double #f5c451;padding-bottom:10px}
-input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #57458c;background:#231944;color:inherit;font:inherit}
+input,select,button,textarea{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #57458c;background:#231944;color:inherit;font:inherit}
 button{background:#f5c451;color:#160f2b;border:0;font-weight:700}
 .k{border-left:4px solid #f5c451;background:#231944;padding:10px;margin:10px 0;overflow-wrap:anywhere}
 .k button{width:auto;padding:7px 12px;margin-right:4px}
+textarea{min-height:160px;font-family:monospace}
 [hidden]{display:none}
 </style>
 <h1>RAJA x VIP</h1>
@@ -20,6 +21,14 @@ button{background:#f5c451;color:#160f2b;border:0;font-weight:700}
 <select id="type"><option>FREE</option><option>BUY</option></select>
 <select id="days"><option value="7">7 din</option><option value="15">15 din</option><option value="30" selected>30 din</option><option value="365">1 saal</option><option value="c">Custom date</option></select>
 <input id="date" type="datetime-local" aria-label="Custom date">
+<select id="lua" aria-label="Lua script"></select>
+<button id="plus">+ Lua add karein</button>
+<div id="luaBox" hidden>
+<input id="luaName" placeholder="Script ka naam">
+<input id="luaFile" type="file" accept=".lua,.txt" aria-label="Lua file">
+<textarea id="luaCode" placeholder="Ya Lua code yahan paste karein" spellcheck="false"></textarea>
+<button id="luaSave">Lua save karein</button>
+</div>
 <button id="add">Key banayein</button>
 <input id="search" placeholder="Key ya naam search karein">
 <div id="list"></div>
@@ -29,7 +38,7 @@ button{background:#f5c451;color:#160f2b;border:0;font-weight:700}
 // Apni do values yahan likhein
 const URL_='https://irezdjqerxbfmmrftldq.supabase.co', KEY='sb_publishable_lqpi-9xk1wdRKlovCF4Sgw_Vvx64Q7C';
 const db=supabase.createClient(URL_,KEY), $=id=>document.getElementById(id);
-let rows=[];
+let rows=[], luas=[];
 const say=t=>$('msg').textContent=t;
 async function show(){
   const {data}=await db.auth.getSession();
@@ -37,6 +46,12 @@ async function show(){
   if(data.session) load();
 }
 async function load(){
+  const l=await db.from('lua_scripts').select('id,name').order('id',{ascending:false});
+  if(l.error) say(l.error.message);
+  luas=l.data||[];
+  const sel=$('lua').value;
+  $('lua').replaceChildren(new Option('Lua select karein',''),...luas.map(x=>new Option(x.name,x.id)));
+  $('lua').value=sel;
   const {data,error}=await db.from('license_keys').select('*').order('id',{ascending:false});
   if(error) return say(error.message);
   rows=data; draw();
@@ -47,11 +62,12 @@ function draw(){
     const d=document.createElement('div'); d.className='k';
     const p=document.createElement('p');
     const st=k.banned?'Banned':new Date(k.expires)<new Date()?'Expired':'Active';
-    p.textContent=`${k.code} | ${k.name} | ${k.type} | ${st} | Expiry: ${new Date(k.expires).toLocaleString()} | Device: ${k.device||'abhi nahi laga'}`;
+    p.textContent=`${k.code} | ${k.name} | ${k.type} | ${st} | Expiry: ${new Date(k.expires).toLocaleString()} | Device: ${k.device||'abhi nahi laga'} | Lua: ${luas.find(x=>x.id===k.lua_id)?.name||'nahi'}`;
     d.append(p);
     const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{const {error}=await fn(db.from('license_keys'));if(error)say(error.message);load()};d.append(b)};
     btn(k.banned?'Unban':'Ban',t=>t.update({banned:!k.banned}).eq('id',k.id));
     btn('Device reset',t=>t.update({device:null}).eq('id',k.id));
+    btn('Lua lagayein',t=>$('lua').value?t.update({lua_id:Number($('lua').value)}).eq('id',k.id):{error:{message:'Pehle upar Lua select karein'}});
     btn('Delete',t=>t.delete().eq('id',k.id));
     return d;
   }));
@@ -63,8 +79,22 @@ $('add').onclick=async()=>{
   if(isNaN(exp)) return say('Custom date chunein');
   const h=[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
   const code=`RAJA-${h.slice(0,4)}-${h.slice(4)}`;
-  const {error}=await db.from('license_keys').insert({code,name:$('name').value||'User',type:$('type').value,expires:exp.toISOString()});
+  const {error}=await db.from('license_keys').insert({code,name:$('name').value||'User',type:$('type').value,expires:exp.toISOString(),lua_id:Number($('lua').value)||null});
   say(error?error.message:'Key ban gayi: '+code); load();
+};
+$('plus').onclick=()=>{$('luaBox').hidden=!$('luaBox').hidden};
+$('luaFile').onchange=async()=>{
+  const f=$('luaFile').files[0]; if(!f) return;
+  $('luaCode').value=await f.text();
+  if(!$('luaName').value) $('luaName').value=f.name;
+};
+$('luaSave').onclick=async()=>{
+  const name=$('luaName').value.trim(), code=$('luaCode').value;
+  if(!name||!code.trim()) return say('Script ka naam aur code dono likhein');
+  const {data,error}=await db.from('lua_scripts').insert({name,code}).select('id').single();
+  if(error) return say(error.message);
+  $('luaName').value=$('luaCode').value=$('luaFile').value=''; $('luaBox').hidden=true;
+  await load(); $('lua').value=data.id; say('Lua save ho gaya');
 };
 $('search').oninput=draw;
 show();
