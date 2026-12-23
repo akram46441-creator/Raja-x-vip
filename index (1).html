@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAJA x VIP</title>
+<style>
+body{margin:0 auto;max-width:560px;padding:16px;background:#160f2b;color:#f4efff;font:16px system-ui,sans-serif}
+h1{font:italic 900 2.2rem Georgia,serif;color:#f5c451;text-align:center;border-bottom:3px double #f5c451;padding-bottom:10px}
+input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #57458c;background:#231944;color:inherit;font:inherit}
+button{background:#f5c451;color:#160f2b;border:0;font-weight:700}
+.k{border-left:4px solid #f5c451;background:#231944;padding:10px;margin:10px 0;overflow-wrap:anywhere}
+.k button{width:auto;padding:7px 12px;margin-right:4px}
+[hidden]{display:none}
+</style>
+<h1>RAJA x VIP</h1>
+<p id="msg" role="status"></p>
+<div id="login">
+<input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password">
+<button id="in">Login</button></div>
+<div id="panel" hidden>
+<input id="name" placeholder="Customer ka naam">
+<select id="type"><option>FREE</option><option>BUY</option></select>
+<select id="days"><option value="7">7 din</option><option value="15">15 din</option><option value="30" selected>30 din</option><option value="365">1 saal</option><option value="c">Custom date</option></select>
+<input id="date" type="datetime-local" aria-label="Custom date">
+<button id="add">Key banayein</button>
+<input id="search" placeholder="Key ya naam search karein">
+<div id="list"></div>
+<button id="out">Logout</button></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Apni do values yahan likhein
+const URL_='https://irezdjqerxbfmmrftldq.supabase.co', KEY='sb_publishable_lqpi-9xk1wdRKlovCF4Sgw_Vvx64Q7C';
+const db=supabase.createClient(URL_,KEY), $=id=>document.getElementById(id);
+let rows=[];
+const say=t=>$('msg').textContent=t;
+async function show(){
+  const {data}=await db.auth.getSession();
+  $('login').hidden=!!data.session; $('panel').hidden=!data.session;
+  if(data.session) load();
+}
+async function load(){
+  const {data,error}=await db.from('license_keys').select('*').order('id',{ascending:false});
+  if(error) return say(error.message);
+  rows=data; draw();
+}
+function draw(){
+  const s=$('search').value.toLowerCase();
+  $('list').replaceChildren(...rows.filter(k=>(k.code+k.name).toLowerCase().includes(s)).map(k=>{
+    const d=document.createElement('div'); d.className='k';
+    const p=document.createElement('p');
+    const st=k.banned?'Banned':new Date(k.expires)<new Date()?'Expired':'Active';
+    p.textContent=`${k.code} | ${k.name} | ${k.type} | ${st} | Expiry: ${new Date(k.expires).toLocaleString()} | Device: ${k.device||'abhi nahi laga'}`;
+    d.append(p);
+    const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{const {error}=await fn(db.from('license_keys'));if(error)say(error.message);load()};d.append(b)};
+    btn(k.banned?'Unban':'Ban',t=>t.update({banned:!k.banned}).eq('id',k.id));
+    btn('Device reset',t=>t.update({device:null}).eq('id',k.id));
+    btn('Delete',t=>t.delete().eq('id',k.id));
+    return d;
+  }));
+}
+$('in').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});say(error?error.message:'');show()};
+$('out').onclick=async()=>{await db.auth.signOut();$('list').replaceChildren();show()};
+$('add').onclick=async()=>{
+  const v=$('days').value, exp=v==='c'?new Date($('date').value):new Date(Date.now()+v*864e5);
+  if(isNaN(exp)) return say('Custom date chunein');
+  const h=[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+  const code=`RAJA-${h.slice(0,4)}-${h.slice(4)}`;
+  const {error}=await db.from('license_keys').insert({code,name:$('name').value||'User',type:$('type').value,expires:exp.toISOString()});
+  say(error?error.message:'Key ban gayi: '+code); load();
+};
+$('search').oninput=draw;
+show();
+</script>
