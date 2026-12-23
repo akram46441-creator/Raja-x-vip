@@ -99,3 +99,45 @@ $('luaSave').onclick=async()=>{
 $('search').oninput=draw;
 show();
 </script>
+<div style="margin:20px 0;padding:15px;border:1px solid #333;border-radius:12px">
+  <h3>Lua mein key lagao</h3>
+  <input id="luaFile" type="file" accept=".lua" style="width:100%;margin:8px 0">
+  <input id="myKey" placeholder="Apni key likho, jese RAJA-1234" style="width:100%;padding:12px;margin:8px 0">
+  <input id="myTitle" placeholder="Upar kya likha aaye? Jese RAJA x VIP" style="width:100%;padding:12px;margin:8px 0">
+  <button onclick="addKey()" style="width:100%;padding:14px;background:#f5c542;border:0;border-radius:10px;font-weight:bold">
+    Key laga kar Lua download karo
+  </button>
+</div>
+
+<script>
+async function addKey() {
+  const file = document.getElementById('luaFile').files[0];
+  const key = document.getElementById('myKey').value.trim();
+  const title = document.getElementById('myTitle').value.trim() || 'RAJA x VIP';
+
+  if (!file) return alert('Pehle Lua file select karo');
+  if (!key) return alert('Pehle key likho');
+
+  const script = await file.text();
+
+  const output =
+`gg.alert("${title}")
+while true do
+  local input = gg.prompt({"Apni key likho:"}, {""}, {"text"})
+  if not input then os.exit() end
+  if input[1] == "${key}" then
+    gg.toast("Key active ho gayi")
+    break
+  else
+    gg.alert("Key Incorrect\\nDobara sahi key likho")
+  end
+end
+
+${script}`;
+
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([output], {type:'text/plain'}));
+  a.download = 'raja-key.lua';
+  a.click();
+}
+</script>
