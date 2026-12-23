@@ -37,7 +37,7 @@ textarea{min-height:160px;font-family:monospace}
 <input id="keyLuaFile" type="file" accept=".lua,.txt" aria-label="Key wali Lua file">
 <p id="keyFileName">Abhi file select nahi ki</p>
 <input id="myKey" placeholder="Apni key likho, jese RAJA-1234">
-<input id="myTitle" placeholder="Upar kya likha aaye? Jese RAJA x VIP">
+<input id="myTitle" placeholder="Upar kya likha aaye? Jese MK BADSHAH">
 <button id="addKey">Key laga kar Lua download karo</button>
 </div>
 <button id="out">Logout</button></div>
@@ -110,15 +110,19 @@ $('keyLuaFile').onchange=()=>{
 $('addKey').onclick=async()=>{
   const file=$('keyLuaFile').files[0];
   const key=$('myKey').value.trim();
-  const title=$('myTitle').value.trim()||'RAJA x VIP';
+  const title=$('myTitle').value.trim()||'MK BADSHAH';
   if(!file) return alert('Pehle Lua file select karo');
   if(!key) return alert('Pehle key likho');
   const esc=s=>s.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-  const script=await file.text();
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  let chunks=[];
+  for(let i=0;i<bytes.length;i+=800){
+    chunks.push('"'+[...bytes.slice(i,i+800)].map(b=>'\\'+String(b).padStart(3,'0')).join('')+'"');
+  }
   const output=
 `gg.alert("${esc(title)}")
 while true do
-  local input = gg.prompt({"Apni key likho:"}, {""}, {"text"})
+  local input = gg.prompt({"VIP SYSTEM PORTAL\\nEnter your licensed access key:"}, {""}, {"text"})
   if not input then os.exit() end
   if input[1] == "${esc(key)}" then
     gg.toast("Key active ho gayi")
@@ -127,8 +131,8 @@ while true do
     gg.alert("Key Incorrect\\nDobara sahi key likho")
   end
 end
-
-${script}`;
+local code=${chunks.join('..\n')}
+load(code)()`;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([output],{type:'text/plain'}));
   a.download='raja-key.lua';
