@@ -32,10 +32,17 @@ textarea{min-height:160px;font-family:monospace}
 <button id="add">Key banayein</button>
 <input id="search" placeholder="Key ya naam search karein">
 <div id="list"></div>
+<div style="margin:20px 0;padding:15px;border:1px solid #57458c;border-radius:12px">
+<h3>Lua mein key lagao</h3>
+<input id="keyLuaFile" type="file" accept=".lua,.txt" aria-label="Key wali Lua file">
+<p id="keyFileName">Abhi file select nahi ki</p>
+<input id="myKey" placeholder="Apni key likho, jese RAJA-1234">
+<input id="myTitle" placeholder="Upar kya likha aaye? Jese RAJA x VIP">
+<button id="addKey">Key laga kar Lua download karo</button>
+</div>
 <button id="out">Logout</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-// Apni do values yahan likhein
 const URL_='https://irezdjqerxbfmmrftldq.supabase.co', KEY='sb_publishable_lqpi-9xk1wdRKlovCF4Sgw_Vvx64Q7C';
 const db=supabase.createClient(URL_,KEY), $=id=>document.getElementById(id);
 let rows=[], luas=[];
@@ -96,36 +103,24 @@ $('luaSave').onclick=async()=>{
   $('luaName').value=$('luaCode').value=$('luaFile').value=''; $('luaBox').hidden=true;
   await load(); $('lua').value=data.id; say('Lua save ho gaya');
 };
-$('search').oninput=draw;
-show();
-</script>
-<div style="margin:20px 0;padding:15px;border:1px solid #333;border-radius:12px">
-  <h3>Lua mein key lagao</h3>
-  <input id="luaFile" type="file" accept=".lua" style="width:100%;margin:8px 0">
-  <input id="myKey" placeholder="Apni key likho, jese RAJA-1234" style="width:100%;padding:12px;margin:8px 0">
-  <input id="myTitle" placeholder="Upar kya likha aaye? Jese RAJA x VIP" style="width:100%;padding:12px;margin:8px 0">
-  <button onclick="addKey()" style="width:100%;padding:14px;background:#f5c542;border:0;border-radius:10px;font-weight:bold">
-    Key laga kar Lua download karo
-  </button>
-</div>
-
-<script>
-async function addKey() {
-  const file = document.getElementById('luaFile').files[0];
-  const key = document.getElementById('myKey').value.trim();
-  const title = document.getElementById('myTitle').value.trim() || 'RAJA x VIP';
-
-  if (!file) return alert('Pehle Lua file select karo');
-  if (!key) return alert('Pehle key likho');
-
-  const script = await file.text();
-
-  const output =
-`gg.alert("${title}")
+$('keyLuaFile').onchange=()=>{
+  const f=$('keyLuaFile').files[0];
+  $('keyFileName').textContent=f?'Select ki hui file: '+f.name:'Abhi file select nahi ki';
+};
+$('addKey').onclick=async()=>{
+  const file=$('keyLuaFile').files[0];
+  const key=$('myKey').value.trim();
+  const title=$('myTitle').value.trim()||'RAJA x VIP';
+  if(!file) return alert('Pehle Lua file select karo');
+  if(!key) return alert('Pehle key likho');
+  const esc=s=>s.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+  const script=await file.text();
+  const output=
+`gg.alert("${esc(title)}")
 while true do
   local input = gg.prompt({"Apni key likho:"}, {""}, {"text"})
   if not input then os.exit() end
-  if input[1] == "${key}" then
+  if input[1] == "${esc(key)}" then
     gg.toast("Key active ho gayi")
     break
   else
@@ -134,10 +129,12 @@ while true do
 end
 
 ${script}`;
-
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([output], {type:'text/plain'}));
-  a.download = 'raja-key.lua';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([output],{type:'text/plain'}));
+  a.download='raja-key.lua';
   a.click();
-}
+  say('Key wali Lua download ho gayi');
+};
+$('search').oninput=draw;
+show();
 </script>
